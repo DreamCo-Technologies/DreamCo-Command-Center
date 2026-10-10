@@ -1,0 +1,14 @@
+{
+  "name": "dreamco-command-center-standalone",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Replit-free DreamCo Command Center for Buddy and the DreamCo bot fleet.",
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
