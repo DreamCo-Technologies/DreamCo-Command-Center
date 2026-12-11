@@ -7,6 +7,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const PUBLIC = join(__dirname, "public");
 const DATA = join(__dirname, "data");
 const PORT = Number(process.env.PORT || 8080);
+const HOST = process.env.HOST || "127.0.0.1";
 const RATE = new Map();
 
 function loadBots() {
@@ -37,13 +38,12 @@ const DOCS = [
   { id: "roadmap", title: "Command Center roadmap", text: "Phase 0 foundation. Phase 1 Buddy and vibe. Phase 2 needs keys. Phase 3 memory, RAG, scheduler, status. Phase 4 consent, terms, rate limits. No AGI claims. No guaranteed revenue." },
   { id: "buddy", title: "Buddy routing rule", text: "One Buddy runtime. Buddy routes to DealAnalyzer, BuildBot, ContentBot, or a fleet bot by keyword. Do not fork a second OS." },
   { id: "fleet", title: "Fleet source", text: "Bot catalog is indexed from DreamCo-Technologies/Dreamcobots bots folder markdown cards. Running a bot records a heartbeat. It does not execute remote Python." },
-  { id: "live", title: "Live sites", text: "Official Buddy site is https://dreamco-technologies.github.io/Dreamcobots/ and https://dreamco.vercel.app/. Personal Pages URL is not the live command screen." }
+  { id: "deployment", title: "Deployment status", text: "This Command Center is a local prototype. No external production deployment is verified. GitHub Pages publishing is disabled. Do not claim a live Buddy connection." }
 ];
 
 function json(res, code, body) {
   res.statusCode = code;
   res.setHeader("Content-Type", "application/json");
-  res.setHeader("Access-Control-Allow-Origin", "*");
   res.end(JSON.stringify(body));
 }
 
@@ -127,9 +127,6 @@ async function handle(req, res) {
   const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
   const path = url.pathname;
   if (req.method === "OPTIONS") {
-    res.setHeader("Access-Control-Allow-Origin", "*");
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type");
-    res.setHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
     res.statusCode = 204;
     res.end();
     return;
@@ -177,21 +174,22 @@ async function handle(req, res) {
       reply: `Matched ${target.name}. Mission: ${target.mission || target.category + " bot"}. Handoff: next_owner=${target.slug}.`,
       routedTo: target,
       context: docs,
-      engine: process.env.XAI_API_KEY ? "xai-optional" : "local-router"
+      engine: "local-router",
+      external_teacher_connected: false
     });
   }
   if (path === "/api/capabilities") {
     return json(res, 200, {
-      totals: { live: 8, needsKey: 6, planned: 0 },
+      totals: { live: 0, localOnly: 8, needsKey: 6, planned: 0 },
       capabilities: [
-        { id: "chat", status: "live", name: "Buddy router" },
-        { id: "bots", status: "live", name: "Bot catalog and heartbeat" },
-        { id: "deals", status: "live", name: "Deal scoring" },
-        { id: "memory", status: "live", name: "Session memory" },
-        { id: "rag", status: "live", name: "Doc search" },
-        { id: "schedule", status: "live", name: "Bot scheduler" },
-        { id: "vibe", status: "live", name: "Template build" },
-        { id: "legal", status: "live", name: "Terms, privacy, consent" },
+        { id: "chat", status: "local_only", name: "Local keyword router" },
+        { id: "bots", status: "local_only", name: "Local bot catalog and heartbeat (no remote execution)" },
+        { id: "deals", status: "local_only", name: "Local deal scoring" },
+        { id: "memory", status: "local_only", name: "Local JSON session memory (not durable)" },
+        { id: "rag", status: "local_only", name: "Local static-document search" },
+        { id: "schedule", status: "local_only", name: "Local schedule records (no worker)" },
+        { id: "vibe", status: "local_only", name: "Local template generator" },
+        { id: "legal", status: "local_only", name: "Local terms, privacy, and consent records" },
         { id: "voice", status: "needs_key", name: "Voice", requiredEnv: ["ELEVENLABS_API_KEY"] },
         { id: "video", status: "needs_key", name: "Video", requiredEnv: ["RUNWAY_API_KEY"] },
         { id: "sms", status: "needs_key", name: "SMS", requiredEnv: ["TWILIO_ACCOUNT_SID"] },
@@ -259,7 +257,7 @@ export default function vercelHandler(req, res) {
 }
 
 if (process.argv[1] && process.argv[1].endsWith("server.mjs")) {
-  createServer((req, res) => handle(req, res)).listen(PORT, () => {
+  createServer((req, res) => handle(req, res)).listen(PORT, HOST, () => {
     console.log(`DreamCo Command Center on http://localhost:${PORT}`);
   });
 }

@@ -1,0 +1,34 @@
+name: Command Center Local CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "standalone/**"
+      - "tests/command-center-local.test.mjs"
+      - ".github/workflows/command-center-ci.yml"
+  pull_request:
+    paths:
+      - "standalone/**"
+      - "tests/command-center-local.test.mjs"
+      - ".github/workflows/command-center-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  local-prototype:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.12.0"
+      - name: Check server syntax
+        run: node --check standalone/server.mjs
+      - name: Validate bot catalog JSON
+        run: node -e "JSON.parse(require('node:fs').readFileSync('standalone/public/bots.json', 'utf8'))"
+      - name: Test local-only HTTP contract
+        run: node --test tests/command-center-local.test.mjs
