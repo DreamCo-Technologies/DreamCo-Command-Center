@@ -1,8 +1,8 @@
-# DreamCo Command Center (Replit-free)
+# DreamCo Command Center (local prototype)
 
-This is the working Command Center for DreamCo and Buddy. It does not use Replit Auth, Replit AI Integrations, or Postgres.
+This is a local prototype for the DreamCo Command Center. It does not use Replit Auth, Replit AI Integrations, or Postgres, and it is not a production-connected Buddy runtime. Do not expose it publicly without authentication, durable storage, and a reviewed deployment configuration.
 
-## What is live in this build
+## Local functions implemented (not production-connected)
 
 - Buddy keyword router with handoff to DealAnalyzer, BuildBot, ContentBot, or a fleet bot
 - 1000+ bot catalog indexed from `DreamCo-Technologies/Dreamcobots/bots`
@@ -28,7 +28,6 @@ node server.mjs
 
 Open http://localhost:8080
 
-## Live Buddy sites this connects to
+## Deployment status
 
-- https://dreamco-technologies.github.io/Dreamcobots/
-- https://dreamco.vercel.app/
+No external production deployment is verified. GitHub Pages publishing is disabled. The local preview is the only supported run mode in this repository.
