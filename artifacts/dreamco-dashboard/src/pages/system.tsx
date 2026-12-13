@@ -23,6 +23,13 @@ type BuildProgress = {
 type RunsStats = { total: number; last24h: number; topBots: { botSlug: string; runs: number; revenue: number }[] };
 type EarningsResp = { grandTotal: number; topEarners: { botSlug: string; total: number }[]; recent: unknown[] };
 type LearningsResp = { total: number; topLearners: { botSlug: string; count: number; avgReward: number }[]; recent: unknown[] };
+type EvidenceStatusResp = {
+  production_ready: boolean;
+  gate_status: "verified" | "blocked";
+  commit_sha?: string;
+  reason?: string;
+  domains: Record<string, { verified: boolean; reason?: string; artifactCount?: number; timestampUtc?: string }>;
+};
 
 type PhaseItem = { name: string; status: "built" | "partial" | "planned"; note?: string };
 type Phase = { num: number; title: string; items: PhaseItem[] };
@@ -218,6 +225,12 @@ export default function SystemPage() {
     queryFn: async () => (await fetch("/api/bots/learnings")).json(),
     refetchInterval: 15_000,
   });
+  const { data: evidence } = useQuery<EvidenceStatusResp>({
+    queryKey: ["buddy-evidence-status"],
+    queryFn: async () => (await fetch("/api/evidence/status")).json(),
+    refetchInterval: 30_000,
+    retry: 1,
+  });
 
   if (isLoading) return <div className="font-mono text-muted-foreground">Loading system status...</div>;
   if (error || !data)
@@ -244,6 +257,39 @@ export default function SystemPage() {
           Built vs Building // Live probe of GitHub + DB + Stripe + bot runtime
         </p>
       </div>
+
+      <section className="border border-border/40 rounded-sm bg-card/50 p-4 space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="font-mono text-sm font-bold uppercase tracking-wider">Buddy Four-Domain Evidence Gate</div>
+          <span className={`font-mono text-[10px] uppercase px-2 py-1 rounded border ${evidence?.production_ready ? "border-primary/40 text-primary bg-primary/10" : "border-red-500/40 text-red-400 bg-red-500/10"}`}>
+            {evidence?.production_ready ? "VERIFIED" : "BLOCKED / UNKNOWN"}
+          </span>
+        </div>
+        <p className="font-mono text-xs text-muted-foreground">
+          {evidence?.production_ready
+            ? `Verified against commit ${evidence.commit_sha}`
+            : evidence?.reason ?? "Evidence service has not returned a verified four-domain receipt set."}
+        </p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2">
+          {[
+            ["benchmarks_and_training", "Training & Holdout"],
+            ["specialist_runtime", "Specialist Runtime"],
+            ["live_data_connections", "Live Data"],
+            ["operational_receipts", "Operations & Rollback"],
+          ].map(([key, label]) => {
+            const domain = evidence?.domains?.[key];
+            const verified = domain?.verified === true;
+            return (
+              <div key={key} className="flex items-center justify-between gap-2 border border-border/40 rounded-sm px-3 py-2">
+                <span className="font-mono text-xs text-foreground">{label}</span>
+                <span className={`font-mono text-[9px] uppercase ${verified ? "text-primary" : "text-red-400"}`}>
+                  {verified ? "VERIFIED" : "BLOCKED"}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </section>
 
       {/* Top stat strip */}
       <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
