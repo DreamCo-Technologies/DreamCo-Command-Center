@@ -18,6 +18,9 @@ jobs:
   typecheck-and-build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      PORT: "4173"
+      BASE_PATH: "/"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
