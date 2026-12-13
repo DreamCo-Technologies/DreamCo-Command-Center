@@ -16,6 +16,7 @@ import memoryRouter from "./memory";
 import quantumRouter from "./quantum";
 import mediaRouter from "./media";
 import biometricRouter from "./biometric";
+import evidenceRouter from "./evidence";
 
 const router: IRouter = Router();
 
@@ -36,5 +37,6 @@ router.use(memoryRouter);
 router.use(quantumRouter);
 router.use(mediaRouter);
 router.use(biometricRouter);
+router.use(evidenceRouter);
 
 export default router;
