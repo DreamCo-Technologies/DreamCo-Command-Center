@@ -105,6 +105,7 @@ router.get("/evidence/status", async (_req, res): Promise<void> => {
       return;
     }
     const receiptTtl = Number(process.env.BUDDY_EVIDENCE_RECEIPT_TTL_SECONDS ?? 86400);
+    if (!Number.isFinite(receiptTtl) || receiptTtl <= 0) throw new Error("Evidence receipt TTL configuration is invalid.");
     for (const domain of DOMAINS) {
       const receiptRaw = await readFile(path.join(ledgerDir, domain + "_receipt.json"));
       if (sha256(receiptRaw) !== receipts[domain]) throw new Error(domain + ": receipt digest mismatch");
