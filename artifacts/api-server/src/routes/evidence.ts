@@ -62,8 +62,9 @@ function blocked(reason: string, domains: Record<string, DomainState> = {}): Jso
 router.get("/evidence/status", async (_req, res): Promise<void> => {
   const key = process.env.BUDDY_EVIDENCE_SIGNING_KEY;
   const expectedCommit = process.env.BUDDY_COMMIT_SHA ?? "";
-  const root = path.resolve(process.env.BUDDY_EVIDENCE_ROOT ?? "evidence");
-  const ledgerDir = path.resolve(process.env.BUDDY_EVIDENCE_LEDGER_DIR ?? path.join(root, "ledger"));
+  const configuredLedgerDir = process.env.BUDDY_EVIDENCE_LEDGER_DIR ?? process.env.BUDDY_EVIDENCE_DIR;
+  const root = path.resolve(process.env.BUDDY_EVIDENCE_ROOT ?? (configuredLedgerDir ? path.dirname(configuredLedgerDir) : "evidence"));
+  const ledgerDir = path.resolve(configuredLedgerDir ?? path.join(root, "ledger"));
   const artifactsDir = path.resolve(process.env.BUDDY_EVIDENCE_ARTIFACTS_DIR ?? path.join(root, "artifacts"));
   if (!key || Buffer.byteLength(key, "utf8") < 32) {
     res.json(blocked("Evidence signing key is not configured."));
