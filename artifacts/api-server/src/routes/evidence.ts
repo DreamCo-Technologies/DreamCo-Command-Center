@@ -20,22 +20,36 @@ const REQUIRED_ARTIFACTS: Record<Domain, string[]> = {
 type JsonObject = Record<string, unknown>;
 type DomainState = { verified: boolean; reason?: string; artifactCount?: number; timestampUtc?: string };
 
-function canonical(value: unknown): string {
-  if (value === null || typeof value !== "object") return JSON.stringify(value);
-  if (Array.isArray(value)) return "[" + value.map(canonical).join(",") + "]";
-  const object = value as Record<string, unknown>;
-  return "{" + Object.keys(object).sort().map((key) => JSON.stringify(key) + ":" + canonical(object[key])).join(",") + "}";
+function sameJson(left: unknown, right: unknown): boolean {
+  if (left === right) return true;
+  if (typeof left !== typeof right || left === null || right === null) return false;
+  if (Array.isArray(left) || Array.isArray(right)) {
+    return Array.isArray(left) && Array.isArray(right) && left.length === right.length &&
+      left.every((value, index) => sameJson(value, right[index]));
+  }
+  if (typeof left === "object" && typeof right === "object") {
+    const a = left as Record<string, unknown>;
+    const b = right as Record<string, unknown>;
+    const aKeys = Object.keys(a).sort();
+    const bKeys = Object.keys(b).sort();
+    return aKeys.length === bKeys.length && aKeys.every((key, index) =>
+      key === bKeys[index] && sameJson(a[key], b[key]));
+  }
+  return false;
 }
-function signatureMatches(payload: JsonObject, signature: unknown, key: string): boolean {
-  if (!signature || typeof signature !== "object") return false;
+function signatureMatches(payload: JsonObject, signedPayload: unknown, signature: unknown, key: string): boolean {
+  if (typeof signedPayload !== "string" || !signature || typeof signature !== "object") return false;
+  let decoded: unknown;
+  try { decoded = JSON.parse(signedPayload); } catch { return false; }
+  if (!sameJson(payload, decoded)) return false;
   const value = signature as Record<string, unknown>;
   if (value.algorithm !== "HMAC-SHA256" || typeof value.value !== "string" || !/^[0-9a-f]{64}$/.test(value.value)) return false;
-  const expected = createHmac("sha256", key).update(canonical(payload), "utf8").digest();
+  const expected = createHmac("sha256", key).update(signedPayload, "utf8").digest();
   const actual = Buffer.from(value.value, "hex");
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
-function withoutSignature(value: JsonObject): JsonObject {
-  const { signature: _signature, ...payload } = value;
+function unsignedPayload(value: JsonObject): JsonObject {
+  const { signature: _signature, signed_payload: _signedPayload, ...payload } = value;
   return payload;
 }
 async function readJson(filePath: string): Promise<JsonObject> {
@@ -81,7 +95,7 @@ router.get("/evidence/status", async (_req, res): Promise<void> => {
       res.json(blocked("Evidence manifest is stale or malformed.", states));
       return;
     }
-    if (!signatureMatches(withoutSignature(manifest), manifest.signature, key)) {
+    if (!signatureMatches(unsignedPayload(manifest), manifest.signed_payload, manifest.signature, key)) {
       res.json(blocked("Evidence manifest signature is invalid.", states));
       return;
     }
@@ -98,7 +112,7 @@ router.get("/evidence/status", async (_req, res): Promise<void> => {
       if (receipt.schema !== "dreamco.four_domain_receipt.v1" || receipt.domain !== domain || receipt.commit_sha !== expectedCommit) {
         throw new Error(domain + ": receipt identity or commit mismatch");
       }
-      if (!signatureMatches(withoutSignature(receipt), receipt.signature, key)) throw new Error(domain + ": receipt signature mismatch");
+      if (!signatureMatches(unsignedPayload(receipt), receipt.signed_payload, receipt.signature, key)) throw new Error(domain + ": receipt signature mismatch");
       if (typeof receipt.timestamp_utc !== "string") throw new Error(domain + ": receipt timestamp missing");
       const timestamp = Date.parse(receipt.timestamp_utc);
       const age = (Date.now() - timestamp) / 1000;
